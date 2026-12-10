@@ -229,6 +229,15 @@ input {
   gap: 34px;
 }
 
+.resume-measure {
+  left: -10000px;
+  pointer-events: none;
+  position: fixed;
+  top: 0;
+  visibility: hidden;
+  width: 210mm;
+}
+
 .resume-page {
   --resume-accent: #1768e5;
   --resume-navy: #173a86;
@@ -245,7 +254,7 @@ input {
   font-family: var(--resume-font);
   height: auto;
   min-height: 297mm;
-  padding: 9mm 11mm 16.5mm;
+  padding: 9mm 11mm 12mm;
   position: relative;
   width: 210mm;
 }
@@ -744,7 +753,7 @@ input {
 
 @media print {
   @page {
-    margin: 9mm 11mm;
+    margin: 0;
     size: A4;
   }
 
@@ -754,7 +763,9 @@ input {
   }
 
   .header,
-  .editor-pane {
+  .editor-pane,
+  .resume-measure,
+  .preview-balance-bar {
     display: none !important;
   }
 
@@ -762,6 +773,7 @@ input {
   .main-content,
   .preview-stack,
   .preview-pane,
+  .preview-scroll,
   .resume-pages {
     background: #ffffff;
     display: block;
@@ -772,11 +784,12 @@ input {
 
   .resume-page {
     box-shadow: none;
+    break-after: page;
+    padding: 9mm 11mm 12mm;
+  }
+
+  .resume-page:last-child {
     break-after: auto;
-    height: auto;
-    min-height: 0;
-    padding: 0;
-    width: auto;
   }
 
   .resume-page::after {
@@ -957,6 +970,7 @@ input {
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @container (max-width: 850px) { .resume-pages { zoom: .78; } }
 @container (max-width: 600px) { .resume-pages { zoom: .6; } }
+@media print { .resume-pages { zoom: 1; } }
 @media (max-width: 1100px) { .header { padding: 0 20px; } .editor-pane { padding: 32px 20px; } .preview-scroll { padding: 24px 24px 96px; } }
 @media (max-width: 900px) { body { overflow: auto; } .app-container { height: auto; min-height: 100%; } .main-content { grid-template-columns: 1fr; } .editor-pane { max-height: none; } .preview-stack { min-height: 70vh; } }
 @media (max-width: 640px) { .header { height: auto; min-height: 64px; padding-block: 10px; } .toolbar-actions { gap: 6px; } .segmented-control button { min-width: 56px; } .header p { display: none; } .field-grid { grid-template-columns: 1fr; } .preview-balance-bar { gap: 5px; grid-template-columns: auto minmax(90px, 1fr) 34px; } .preview-balance-bar > span[aria-hidden] { display: none; } .preview-spacing-value { display: none; } }

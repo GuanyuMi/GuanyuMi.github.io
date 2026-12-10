@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { paginateResume } from '../lib/paginateResume';
 import type {
   ResumeBalance,
   ResumeData,
@@ -252,6 +253,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
 }) => {
   const pageRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const pagesRef = useRef<HTMLDivElement>(null);
   const [autoAdjustment, setAutoAdjustment] = useState(0);
   const labels = sectionText[language];
   const visibleEducation = data.education.filter((_, index) =>
@@ -307,53 +309,40 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
   useLayoutEffect(() => {
     const page = pageRef.current;
     const content = contentRef.current;
-    if (!page || !content) {
+    const pages = pagesRef.current;
+    if (!page || !content || !pages) {
       setAutoAdjustment(0);
-      return;
-    }
-    if (!balance.auto) {
       return;
     }
     let cancelled = false;
     const measure = () => {
+      if (cancelled) return;
+      if (!balance.auto) {
+        applyBalance(page, balance.adjustment);
+        paginateResume(page, pages);
+        return;
+      }
       applyBalance(page, 0);
       const styles = window.getComputedStyle(page);
       const naturalHeight = content.getBoundingClientRect().height;
       const availableHeight = page.clientHeight - Number.parseFloat(styles.paddingTop) - Number.parseFloat(styles.paddingBottom);
 
       if (naturalHeight > availableHeight) {
-        let fittingAdjustment = MIN_ADJUSTMENT;
-        let overflowingAdjustment = 0;
-
-        applyBalance(page, fittingAdjustment);
-        if (content.getBoundingClientRect().height <= availableHeight) {
-          for (let index = 0; index < 12; index += 1) {
-            const candidate = (fittingAdjustment + overflowingAdjustment) / 2;
-            applyBalance(page, candidate);
-            if (content.getBoundingClientRect().height <= availableHeight) {
-              fittingAdjustment = candidate;
-            } else {
-              overflowingAdjustment = candidate;
-            }
-          }
-        }
-
-        const nextAdjustment = fittingAdjustment;
-        applyBalance(page, nextAdjustment);
-        if (!cancelled) setAutoAdjustment(nextAdjustment);
+        setAutoAdjustment(0);
+        paginateResume(page, pages);
         return;
       }
 
       let fittingAdjustment = 0;
       let overflowingAdjustment = MAX_SPACING;
       applyBalance(page, overflowingAdjustment);
-      if (content.getBoundingClientRect().height <= availableHeight) {
+      if (content.getBoundingClientRect().height <= availableHeight - 1) {
         fittingAdjustment = MAX_SPACING;
       } else {
         for (let index = 0; index < 12; index += 1) {
           const candidate = (fittingAdjustment + overflowingAdjustment) / 2;
           applyBalance(page, candidate);
-          if (content.getBoundingClientRect().height <= availableHeight) {
+          if (content.getBoundingClientRect().height <= availableHeight - 1) {
             fittingAdjustment = candidate;
           } else {
             overflowingAdjustment = candidate;
@@ -364,16 +353,18 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
       if (!cancelled) {
         applyBalance(page, fittingAdjustment);
         setAutoAdjustment(fittingAdjustment);
+        paginateResume(page, pages);
       }
     };
     void document.fonts.ready.then(measure);
     return () => { cancelled = true; };
-  }, [balance.auto, data, language, visibility]);
+  }, [balance.auto, balance.adjustment, data, language, visibility]);
 
   return (
     <main className="preview-pane">
       <div className="preview-scroll">
-        <div className="resume-pages">
+        <div className="resume-pages" ref={pagesRef} />
+        <div className="resume-measure" aria-hidden="true">
         <article
           className={`resume-page resume-page-${language}`}
           ref={pageRef}

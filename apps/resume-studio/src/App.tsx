@@ -246,8 +246,8 @@ function App() {
   };
 
   const exportPdf = async () => {
-    const page = document.querySelector<HTMLElement>('.resume-page');
-    if (!page || !drafts) return;
+    const pages = document.querySelector<HTMLElement>('.resume-pages');
+    if (!pages?.children.length || !drafts) return;
     const previewTab = window.open('', '_blank');
     if (!previewTab) {
       setStatus('浏览器阻止了新标签页，请允许弹出窗口后重试。');
@@ -258,7 +258,7 @@ function App() {
     setExporting(true);
     try {
       const title = `${drafts[language].basics.name}-${language}-resume`;
-      previewTab.location.href = await createResumePdf(page, title);
+      previewTab.location.href = await createResumePdf(pages, title);
       setStatus('PDF 已在新标签页打开。');
     } catch (error) {
       previewTab.close();

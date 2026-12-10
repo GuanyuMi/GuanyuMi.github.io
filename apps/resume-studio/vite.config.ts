@@ -71,7 +71,7 @@ const renderPdf = async ({ html, css, baseUrl, title }: PdfRequest) => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 1600 }, deviceScaleFactor: 1 });
   try {
     await page.emulateMedia({ media: 'screen' });
-    await page.setContent(`<!doctype html><html><head><base href="${escapeHtml(baseUrl)}"><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${css}</style><style>html,body{height:auto!important;margin:0!important;overflow:visible!important;background:#fff!important}.resume-page{box-shadow:none!important;margin:0!important;transform:none!important}</style></head><body>${html}</body></html>`, { waitUntil: 'networkidle' });
+    await page.setContent(`<!doctype html><html><head><base href="${escapeHtml(baseUrl)}"><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${css}</style><style>html,body{height:auto!important;margin:0!important;overflow:visible!important;background:#fff!important}.resume-pages{display:block!important;zoom:1!important}.resume-page{box-shadow:none!important;margin:0!important;transform:none!important;break-after:page}.resume-page:last-child{break-after:auto}.resume-page::after{display:none!important}</style></head><body>${html}</body></html>`, { waitUntil: 'networkidle' });
     await page.evaluate('document.fonts.ready');
     return await page.pdf({ format: 'A4', margin: { top: 0, right: 0, bottom: 0, left: 0 }, preferCSSPageSize: true, printBackground: true });
   } finally {
