@@ -11,6 +11,7 @@
     "build": "npm run build:web",
     "build:web": "npm run build --workspace=@portfolio/web",
     "build:resume": "npm run build --workspace=@portfolio/resume-studio",
+    "test:resume": "node --experimental-strip-types --test scripts/resume-local.test.ts",
     "typecheck": "npm run typecheck --workspace=@portfolio/web && npm run typecheck --workspace=@portfolio/resume-studio"
   },
   "devDependencies": {

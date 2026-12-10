@@ -18,8 +18,8 @@ const sectionText = {
   zh: {
     education: '教育背景',
     skills: '专业技能',
-    experience: '相关经历',
-    projects: '个人项目',
+    experience: '工作经历',
+    projects: '项目经历',
     present: '现在',
     supervisor: '导师',
     coursework: '相关课程',
@@ -468,7 +468,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                 const visibleCourses = item.courses.filter((_, courseIndex) =>
                   isBulletVisible(visibility, 'education', originalIndex, courseIndex),
                 );
-                const degree = [item.studyType, item.area].filter(Boolean).join(' · ');
+                const degree = [item.college, item.studyType, item.area].filter(Boolean).join(' · ');
 
                 return (
                   <div
@@ -484,13 +484,15 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                         <p className="education-degree-en">{degree}</p>
                       </>
                     ) : (
-                      <div className="resume-item-header">
+                      <>
+                      <div className="resume-item-header education-header-zh">
                         <h3>
                           <span className="organization-name">{item.institution}</span>
                         </h3>
-                        <span className="education-degree">{degree}</span>
                         <span>{formatRange(item.startDate, item.endDate, labels.present)}</span>
                       </div>
+                      <p className="education-degree-en">{degree}</p>
+                      </>
                     )}
                     {visibleCourses.length > 0 && (
                       <p className="course-line">
@@ -523,7 +525,6 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                   .filter(Boolean)
                   .join(' · ');
                 const description = item.description ?? [];
-                const background = item.background ?? item.summary;
                 const projects = item.projects ?? [];
 
                 return (
@@ -540,13 +541,15 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                         <span>{formatRange(item.startDate, item.endDate, labels.present)}</span>
                       </div>
                     </div>
-                    {background && (
-                      <p className="experience-summary">
-                        <strong>{language === 'zh' ? '背景介绍：' : 'Background: '}</strong>
-                        {background}
-                      </p>
+                    {description.length > 0 && (
+                      <ul className="resume-list">
+                        {description.map((text, bulletIndex) =>
+                          isBulletVisible(visibility, 'experience', originalIndex, bulletIndex)
+                            ? <li key={bulletIndex}>{text}</li> : null,
+                        )}
+                      </ul>
                     )}
-                    {projects.length > 0 ? (
+                    {projects.length > 0 && (
                       <div className="experience-projects">
                         {projects.map((project, projectIndex) =>
                           isExperienceProjectVisible(
@@ -556,14 +559,6 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                           ) ? (
                             <div className="experience-project" key={projectIndex}>
                               <h4 className="experience-project-title">{project.name}</h4>
-                              {project.background && (
-                                <p className="experience-project-background">
-                                  <strong>
-                                    {language === 'zh' ? '背景介绍：' : 'Background: '}
-                                  </strong>
-                                  {project.background}
-                                </p>
-                              )}
                               <ul className="resume-list">
                                 {(project.description ?? []).map((text, bulletIndex) =>
                                   isExperienceProjectBulletVisible(
@@ -580,17 +575,6 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                           ) : null,
                         )}
                       </div>
-                    ) : (
-                      <ul className="resume-list">
-                        {description.map((text, bulletIndex) =>
-                          isBulletVisible(
-                            visibility,
-                            'experience',
-                            originalIndex,
-                            bulletIndex,
-                          ) ? <li key={bulletIndex}>{text}</li> : null,
-                        )}
-                      </ul>
                     )}
                   </div>
                 );
@@ -606,8 +590,11 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                 return (
                   <div className="resume-item project-item" key={`${item.name}-${index}`}>
                     <div className="resume-item-header">
-                      <h3>{item.name}</h3>
-                      <span>{formatDate(item.startDate, labels.present)}</span>
+                      <h3>
+                        {item.name}
+                        {item.role?.trim() && <span className="project-role"> - {item.role}</span>}
+                      </h3>
+                      <span>{formatRange(item.startDate ?? '', item.endDate ?? '', labels.present)}</span>
                     </div>
                     {item.link && (
                       <a className="project-link" href={item.link}>
@@ -615,7 +602,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                         {item.link}
                       </a>
                     )}
-                    <div className="project-description">
+                    <ul className="resume-list">
                       {(item.description ?? []).map((text, bulletIndex) =>
                         isBulletVisible(
                           visibility,
@@ -623,23 +610,10 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                           originalIndex,
                           bulletIndex,
                         ) ? (
-                          <p className="project-description-row" key={`${text}-${bulletIndex}`}>
-                            {bulletIndex < 2 && (
-                              <strong className="project-description-label">
-                                {language === 'zh'
-                                  ? bulletIndex === 0
-                                    ? '背景介绍：'
-                                    : '技术实现：'
-                                  : bulletIndex === 0
-                                    ? 'Background: '
-                                    : 'Implementation: '}
-                              </strong>
-                            )}
-                            <span>{text}</span>
-                          </p>
+                          <li key={bulletIndex}>{text}</li>
                         ) : null,
                       )}
-                    </div>
+                    </ul>
                     {item.highlights && item.highlights.length > 0 && (
                       <div className="tag-list">
                         {item.highlights.map((tag) => (

@@ -2,6 +2,13 @@ import type { ResumeData as SharedResumeData } from '@portfolio/resume-schema';
 
 export type ResumeData = SharedResumeData;
 export type ResumeSectionKey = 'education' | 'skills' | 'experience' | 'projects';
+export type ResumeEditableSection = 'basics' | ResumeSectionKey;
+
+export interface SectionSaveStatus {
+  pending: boolean;
+  message: string;
+  error?: boolean;
+}
 
 export interface ResumeVisibility {
   basics: {

@@ -470,8 +470,13 @@ input {
 }
 
 .education-item .resume-item-header h3 {
+  font-weight: 700;
   grid-column: 1;
   text-align: left;
+}
+
+.education-item .organization-name {
+  font-weight: 700;
 }
 
 .education-degree {
@@ -557,6 +562,11 @@ input {
   gap: 18px;
 }
 
+.education-item .education-header-zh {
+  display: flex;
+  gap: 18px;
+}
+
 .education-item .education-header-en h3 {
   color: var(--resume-navy);
   font-size: var(--resume-item-title-size);
@@ -568,22 +578,6 @@ input {
   color: #000000;
   font-size: var(--resume-body-size);
   margin: calc(1px * var(--resume-space-scale)) 0 0;
-}
-
-.experience-summary {
-  color: #445469;
-  font-size: var(--resume-body-size);
-  font-weight: 400;
-  line-height: 1.32;
-  margin: 3px 0 2px;
-  padding-left: 7px;
-}
-
-.experience-summary strong,
-.experience-project-background strong,
-.project-description-label {
-  color: #17233a;
-  font-weight: 700;
 }
 
 .experience-projects {
@@ -601,32 +595,16 @@ input {
   padding-left: 0px;
 }
 
-.experience-project-background {
-  color: #445469;
-  font-size: var(--resume-body-size);
-  line-height: 1.32;
-  margin: 0 0 2px;
-  padding-left: 7px;
+.experience-item-zh .experience-project-title {
+  color: #111111;
+  font-size: calc(var(--resume-body-size) + 0.5pt);
+  padding-left: 14px;
 }
 
-.project-description {
-  margin: calc(2px * var(--resume-space-scale)) 0 0;
-}
-
-.project-description-row {
-  display: block;
-  font-size: var(--resume-body-size);
-  line-height: var(--resume-list-line-height, 1.32);
-  margin: 0 0 calc(1px + var(--resume-item-gap, 0px));
-}
-
-.project-description-row:last-child {
-  margin-bottom: 0;
-}
-
-.project-description-label {
-  margin-right: 3px;
-  white-space: nowrap;
+.project-role {
+  color: #444444;
+  font-size: inherit;
+  font-weight: 700;
 }
 
 .experience-role {
@@ -907,6 +885,34 @@ input {
 .item-heading strong { flex: 1 1 160px; font-size: 15px; }
 .item-actions { display: inline-flex; gap: 2px; }
 .item-actions button, .visibility-action, .text-action { background: transparent; border: 0; color: var(--accent); cursor: pointer; font: inherit; min-height: 32px; padding: 5px 7px; }
+.section-actions { align-items: center; border-top: 1px solid var(--line); display: flex; gap: 16px; margin-top: 24px; padding-top: 20px; }
+.section-actions > p { flex: 1; margin: 0; }
+.section-actions .btn { min-width: 104px; }
+.section-actions .text-action { min-height: 44px; }
+.section-actions button:disabled { cursor: default; opacity: .45; }
+.editable-entry { border-top: 0; border-radius: 10px; margin-top: 12px; padding: 12px; transition: background-color .16s ease; }
+.editable-entry:hover, .editable-entry:focus-within { background: var(--panel-muted); }
+.editable-entry .item-heading { margin-bottom: 6px; }
+.editable-entry .item-heading strong { font-size: 16px; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.editable-entry:not(.is-editing) > .item-heading > :not(strong) { opacity: 0; transition: opacity .16s ease; }
+.editable-entry:hover > .item-heading > :not(strong), .editable-entry:focus-within > .item-heading > :not(strong) { opacity: 1; }
+.editable-entry.is-editing { background: var(--panel-muted); padding: 18px 12px; }
+.entry-summary { color: var(--muted); font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.entry-summary p { margin: 3px 0; }
+.entry-summary a { color: inherit; display: block; text-decoration: none; }
+.entry-summary a:hover { color: var(--accent); text-decoration: underline; }
+.entry-summary .entry-date { color: var(--muted); font-size: 12px; }
+.entry-summary .entry-date:empty, .entry-summary .entry-meta:empty { display: none; }
+.entry-nested-summary { margin-top: 10px; }
+.entry-nested-summary h4 { color: var(--ink); font-size: 14px; font-weight: 500; margin: 0; }
+.entry-editor { display: grid; gap: 16px; padding-top: 14px; }
+.entry-editor[hidden], .entry-summary[hidden], .entry-edit[hidden] { display: none; }
+.entry-edit { align-items: center; display: inline-flex; gap: 5px; }
+.entry-delete { align-items: center; display: inline-flex; gap: 5px; }
+.editable-entry > .item-heading > .visibility-action { align-items: center; display: inline-flex; gap: 5px; }
+.editable-entry > .item-heading > .visibility-action::after { content: "显示"; }
+.editable-entry > .item-heading > .visibility-action.active::after { content: "隐藏"; }
+@media (hover: none), (pointer: coarse) { .editable-entry:not(.is-editing) > .item-heading > :not(strong) { opacity: 1; } }
 .item-actions button { color: var(--muted); }
 .item-actions button:disabled { cursor: not-allowed; opacity: .35; }
 .visibility-action { align-items: center; border-radius: 6px; color: var(--muted); display: inline-flex; justify-content: center; min-width: 32px; }

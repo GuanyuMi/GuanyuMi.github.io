@@ -1,11 +1,21 @@
-import { Eye, EyeOff } from "lucide-react";
-import type { ResumeData, ResumeSectionKey, ResumeVisibility } from "../types";
+import { Children, cloneElement, isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
+import { Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
+import type { ResumeData, ResumeEditableSection, ResumeSectionKey, ResumeVisibility, SectionSaveStatus } from "../types";
 
 interface Props {
   data: ResumeData;
   visibility: ResumeVisibility;
   onChange: (data: ResumeData) => void;
   onVisibilityChange: React.Dispatch<React.SetStateAction<ResumeVisibility>>;
+  savedData: ResumeData;
+  saveStatuses: Record<string, SectionSaveStatus>;
+  getEntryKey: (entry: object) => string;
+  getSavedEntry: (section: ResumeEditableSection, entry: object) => object | undefined | null;
+  busy: boolean;
+  onSaveEntry: (section: ResumeEditableSection, index: number) => void;
+  onCancelEntry: (section: ResumeEditableSection, index: number) => void;
+  onRemoveEntry: (section: ResumeEditableSection, index: number) => void;
+  onMoveEntry: (section: ResumeEditableSection, index: number, offset: number) => void;
 }
 
 const keyFor = (section: ResumeSectionKey, index: number) =>
@@ -53,6 +63,23 @@ const move = <T,>(items: T[], index: number, offset: number) => {
   return next;
 };
 
+const dateRange = (start?: string, end?: string) => [start, end].filter(Boolean).map((value) => /^(present|now|current)$/i.test(value!) ? "至今" : value).join(" - ");
+const DescriptionSummary = ({ lines }: { lines?: string[] }) => <>{lines?.map((text, index) => <p key={index}>{text}</p>)}</>;
+
+// Existing entry headings contain the title and its visibility/order actions.
+// Keep the fields mounted while collapsed so editing never remounts an input.
+const EditableEntry = ({ expanded, onEdit, summary, footer, children }: {
+  expanded: boolean; onEdit: () => void; summary: ReactNode; footer: ReactNode; children: ReactNode;
+}) => {
+  const [heading, ...fields] = Children.toArray(children);
+  const editButton = <button key="edit" aria-expanded={expanded} className="text-action entry-edit" hidden={expanded} onClick={onEdit} type="button"><Pencil aria-hidden="true" size={15} />编辑</button>;
+  return <div className={`form-item editable-entry ${expanded ? "is-editing" : ""}`}>
+    {isValidElement<{ children: ReactNode }>(heading) ? cloneElement(heading, {}, heading.props.children, editButton) : heading}
+    <div className="entry-summary" hidden={expanded}>{summary}</div>
+    <div className="entry-editor" hidden={!expanded}>{fields}{footer}</div>
+  </div>;
+};
+
 const Field = ({
   label,
   value,
@@ -82,16 +109,18 @@ const Controls = ({
   length,
   remove,
   reorder,
+  disabled = false,
 }: {
   index: number;
   length: number;
+  disabled?: boolean;
   remove: () => void;
   reorder: (offset: number) => void;
 }) => (
   <div className="item-actions">
     <button
       aria-label="上移"
-      disabled={index === 0}
+      disabled={disabled || index === 0}
       onClick={() => reorder(-1)}
       type="button"
     >
@@ -99,14 +128,14 @@ const Controls = ({
     </button>
     <button
       aria-label="下移"
-      disabled={index === length - 1}
+      disabled={disabled || index === length - 1}
       onClick={() => reorder(1)}
       type="button"
     >
       ↓
     </button>
-    <button onClick={remove} type="button">
-      删除
+    <button className="entry-delete" disabled={disabled} onClick={remove} type="button">
+      <Trash2 aria-hidden="true" size={15} />删除
     </button>
   </div>
 );
@@ -191,9 +220,54 @@ const Bullets = ({
 const ResumeForm = ({
   data,
   visibility,
-  onChange,
+  onChange: notifyChange,
   onVisibilityChange,
+  savedData,
+  saveStatuses,
+  getEntryKey, getSavedEntry, busy, onSaveEntry, onCancelEntry, onRemoveEntry, onMoveEntry,
 }: Props) => {
+  const sections = ["basics", "education", "experience", "skills", "projects"] as const;
+  const entries = (content: ResumeData, section: ResumeEditableSection): object[] => section === "basics" ? [content.basics] : content[section] ?? [];
+  const [editing, setEditing] = useState<Set<string>>(() => new Set(sections.flatMap((section) => entries(data, section).filter((entry) => JSON.stringify(entry) !== JSON.stringify(getSavedEntry(section, entry))).map(getEntryKey))));
+  const previousSaved = useRef(savedData);
+  const openEntry = (section: ResumeEditableSection, index: number) => setEditing((current) => new Set([...current, getEntryKey(entries(data, section)[index])]));
+  const closeEntry = (key: string) => setEditing((current) => { const next = new Set(current); next.delete(key); return next; });
+  useEffect(() => {
+    const failed = Object.entries(saveStatuses).filter(([, status]) => status.error).map(([key]) => key);
+    if (failed.length) setEditing((current) => new Set([...current, ...failed]));
+  }, [saveStatuses]);
+  const onChange = (next: ResumeData) => {
+    const existingKeys = new Set(sections.flatMap((section) => entries(data, section).map(getEntryKey)));
+    notifyChange(next);
+    setEditing((current) => new Set([...current, ...sections.flatMap((section) => entries(next, section).filter((entry) => !existingKeys.has(getEntryKey(entry))).map(getEntryKey))]));
+  };
+  useEffect(() => {
+    const previous = previousSaved.current;
+    previousSaved.current = savedData;
+    if (previous === savedData) return;
+    setEditing((current) => {
+      const next = new Set(current);
+      for (const section of sections) {
+        if (previous[section] === savedData[section]) continue;
+        for (const entry of entries(data, section)) {
+          const key = getEntryKey(entry), saved = getSavedEntry(section, entry);
+          const old = entries(previous, section).find((candidate) => getEntryKey(candidate) === key);
+          if (old !== saved && JSON.stringify(entry) === JSON.stringify(saved)) next.delete(key);
+        }
+      }
+      return next;
+    });
+  }, [savedData, data]);
+  const entryActions = (section: ResumeEditableSection, index: number, label: string) => {
+    const entry = entries(data, section)[index], key = getEntryKey(entry);
+    const dirty = JSON.stringify(entry) !== JSON.stringify(getSavedEntry(section, entry));
+    const status = saveStatuses[key];
+    return <div className="section-actions">
+      <p className={status?.error ? "form-error" : "editor-status"} role="status">{status?.pending ? "正在保存…" : status?.error ? status.message : dirty ? "有未保存的更改" : "已保存"}</p>
+      <button aria-label={`取消${label}修改`} className="text-action" disabled={busy} onClick={() => { onCancelEntry(section, index); closeEntry(key); }} type="button">取消</button>
+      <button aria-label={`保存${label}`} className="btn btn-primary" disabled={busy} onClick={() => { if (dirty) onSaveEntry(section, index); else closeEntry(key); }} type="button">{status?.pending ? "保存中…" : "保存"}</button>
+    </div>;
+  };
   const toggle = (section: ResumeSectionKey, index: number) =>
     onVisibilityChange((current) => ({
       ...current,
@@ -269,6 +343,8 @@ const ResumeForm = ({
             <h2>基础信息</h2>
           </div>
         </div>
+        <EditableEntry expanded={editing.has(getEntryKey(data.basics))} footer={entryActions("basics", 0, "基础信息")} onEdit={() => openEntry("basics", 0)} summary={<><p className="entry-meta">{data.basics.role}</p><p>{data.basics.email}</p><p>{data.basics["personal-website"]}</p><p>{data.basics.field}</p><p>{data.basics.about}</p></>}>
+          <div className="item-heading"><strong>{data.basics.name}</strong></div>
         <div className="field-grid">
           <Field
             label="姓名"
@@ -303,6 +379,7 @@ const ResumeForm = ({
             onChange={(value) => changeBasics("about", value)}
           />
         </div>
+        </EditableEntry>
       </section>
 
       <section className="form-section">
@@ -318,7 +395,7 @@ const ResumeForm = ({
           />
         </div>
         {data.education.map((item, index) => (
-          <div className="form-item" key={index}>
+          <EditableEntry key={getEntryKey(item)} expanded={editing.has(getEntryKey(item))} footer={entryActions("education", index, "教育经历")} onEdit={() => openEntry("education", index)} summary={<><p className="entry-meta">{[item.college, item.studyType, item.area].filter(Boolean).join(" · ")}</p><p className="entry-date">{dateRange(item.startDate, item.endDate)}</p>{item.courses.length > 0 && <p>{item.courses.join(" · ")}</p>}</>}>
             <div className="item-heading">
               <strong>{item.institution || "未命名教育经历"}</strong>
               <VisibilityButton
@@ -329,18 +406,7 @@ const ResumeForm = ({
               <Controls
                 index={index}
                 length={data.education.length}
-                remove={() =>
-                  onChange({
-                    ...data,
-                    education: data.education.filter((_, i) => i !== index),
-                  })
-                }
-                reorder={(offset) =>
-                  onChange({
-                    ...data,
-                    education: move(data.education, index, offset),
-                  })
-                }
+                disabled={busy} remove={() => onRemoveEntry("education", index)} reorder={(offset) => onMoveEntry("education", index, offset)}
               />
             </div>
             <div className="field-grid">
@@ -356,8 +422,9 @@ const ResumeForm = ({
                   })
                 }
               />
+              <Field label="学院名称" value={item.college ?? ""} onChange={(college) => onChange({ ...data, education: data.education.map((entry, i) => i === index ? { ...entry, college } : entry) })} />
               <Field
-                label="学位"
+                label="学历"
                 value={item.studyType}
                 onChange={(value) =>
                   onChange({
@@ -380,19 +447,8 @@ const ResumeForm = ({
                   })
                 }
               />
-              <Field
-                label="起止时间"
-                value={`${item.startDate} - ${item.endDate}`}
-                onChange={(value) => {
-                  const [startDate = "", endDate = ""] = value.split(" - ");
-                  onChange({
-                    ...data,
-                    education: data.education.map((entry, i) =>
-                      i === index ? { ...entry, startDate, endDate } : entry,
-                    ),
-                  });
-                }}
-              />
+              <Field label="开始时间" value={item.startDate} onChange={(startDate) => onChange({ ...data, education: data.education.map((entry, i) => i === index ? { ...entry, startDate } : entry) })} />
+              <Field label="结束时间" value={item.endDate} onChange={(endDate) => onChange({ ...data, education: data.education.map((entry, i) => i === index ? { ...entry, endDate } : entry) })} />
             </div>
             <Bullets
               isVisible={(bulletIndex) =>
@@ -412,10 +468,11 @@ const ResumeForm = ({
                 })
               }
             />
-          </div>
+          </EditableEntry>
         ))}
         <button
           className="text-action"
+          disabled={busy}
           onClick={() =>
             onChange({
               ...data,
@@ -443,38 +500,27 @@ const ResumeForm = ({
         <div className="section-heading">
           <div>
             <p className="eyebrow">CONTENT</p>
-            <h2>相关经历</h2>
+            <h2>工作经历</h2>
           </div>
           <VisibilityButton
-            label="相关经历区块"
+            label="工作经历区块"
             onClick={() => toggleSection("experience")}
             visible={visibility.sections.experience}
           />
         </div>
         {data.experience.map((item, index) => (
-          <div className="form-item" key={index}>
+          <EditableEntry key={getEntryKey(item)} expanded={editing.has(getEntryKey(item))} footer={entryActions("experience", index, "工作经历")} onEdit={() => openEntry("experience", index)} summary={<><p className="entry-meta">{[item.position, item.facility].filter(Boolean).join(" · ")}</p><p className="entry-date">{dateRange(item.startDate, item.endDate)}</p><DescriptionSummary lines={item.description} />{item.projects?.map((project, projectIndex) => <div className="entry-nested-summary" key={projectIndex}><h4>{project.name}</h4><DescriptionSummary lines={project.description} /></div>)}</>}>
             <div className="item-heading">
-              <strong>{item.position || "未命名经历"}</strong>
+              <strong>{(item.company ?? item.institution ?? item.name ?? item.position) || "未命名经历"}</strong>
               <VisibilityButton
-                label={item.position || "相关经历"}
+                label={item.position || "工作经历"}
                 onClick={() => toggle("experience", index)}
                 visible={isVisible(visibility, "experience", index)}
               />
               <Controls
                 index={index}
                 length={data.experience.length}
-                remove={() =>
-                  onChange({
-                    ...data,
-                    experience: data.experience.filter((_, i) => i !== index),
-                  })
-                }
-                reorder={(offset) =>
-                  onChange({
-                    ...data,
-                    experience: move(data.experience, index, offset),
-                  })
-                }
+                disabled={busy} remove={() => onRemoveEntry("experience", index)} reorder={(offset) => onMoveEntry("experience", index, offset)}
               />
             </div>
             <div className="field-grid">
@@ -551,7 +597,7 @@ const ResumeForm = ({
                         return {
                           ...entry,
                           projects: entry.projects ?? [
-                            { name: "", background: "", description: [] },
+                            { name: "", description: [] },
                           ],
                         };
                       }
@@ -564,42 +610,24 @@ const ResumeForm = ({
                 <option value="projects">按多个项目展示</option>
               </select>
             </label>
-            {item.projects === undefined ? (
-              <>
-                <Field
-                  label="背景介绍"
-                  long
-                  value={item.background ?? item.summary ?? ""}
-                  onChange={(background) =>
-                    onChange({
-                      ...data,
-                      experience: data.experience.map((entry, i) =>
-                        i === index
-                          ? { ...entry, background, summary: undefined }
-                          : entry,
-                      ),
-                    })
-                  }
-                />
-                <Bullets
-                  isVisible={(bulletIndex) =>
-                    isBulletVisible(visibility, "experience", index, bulletIndex)
-                  }
-                  onVisibilityToggle={(bulletIndex) =>
-                    toggleBullet("experience", index, bulletIndex)
-                  }
-                  values={item.description ?? []}
-                  onChange={(description) =>
-                    onChange({
-                      ...data,
-                      experience: data.experience.map((entry, i) =>
-                        i === index ? { ...entry, description } : entry,
-                      ),
-                    })
-                  }
-                />
-              </>
-            ) : (
+            <Bullets
+              isVisible={(bulletIndex) =>
+                isBulletVisible(visibility, "experience", index, bulletIndex)
+              }
+              onVisibilityToggle={(bulletIndex) =>
+                toggleBullet("experience", index, bulletIndex)
+              }
+              values={item.description ?? []}
+              onChange={(description) =>
+                onChange({
+                  ...data,
+                  experience: data.experience.map((entry, i) =>
+                    i === index ? { ...entry, description } : entry,
+                  ),
+                })
+              }
+            />
+            {item.projects !== undefined && (
               <div className="nested-project-editor">
                 {item.projects.map((project, projectIndex) => (
                   <div className="nested-project-item" key={projectIndex}>
@@ -675,29 +703,6 @@ const ResumeForm = ({
                         })
                       }
                     />
-                    <Field
-                      label="背景介绍"
-                      long
-                      value={project.background ?? ""}
-                      onChange={(background) =>
-                        onChange({
-                          ...data,
-                          experience: data.experience.map((entry, i) =>
-                            i === index
-                              ? {
-                                  ...entry,
-                                  projects: (entry.projects ?? []).map(
-                                    (candidate, p) =>
-                                      p === projectIndex
-                                        ? { ...candidate, background }
-                                        : candidate,
-                                  ),
-                                }
-                              : entry,
-                          ),
-                        })
-                      }
-                    />
                     <Bullets
                       label="项目要点"
                       isVisible={(bulletIndex) =>
@@ -748,7 +753,7 @@ const ResumeForm = ({
                               ...entry,
                               projects: [
                                 ...(entry.projects ?? []),
-                                { name: "", background: "", description: [] },
+                                { name: "", description: [] },
                               ],
                             }
                           : entry,
@@ -757,14 +762,15 @@ const ResumeForm = ({
                   }
                   type="button"
                 >
-                  + 添加经历项目
+                  + 添加子项目
                 </button>
               </div>
             )}
-          </div>
+          </EditableEntry>
         ))}
         <button
           className="text-action"
+          disabled={busy}
           onClick={() =>
             onChange({
               ...data,
@@ -799,7 +805,7 @@ const ResumeForm = ({
           />
         </div>
         {data.skills.map((item, index) => (
-          <div className="form-item compact-item" key={index}>
+          <EditableEntry key={getEntryKey(item)} expanded={editing.has(getEntryKey(item))} footer={entryActions("skills", index, "技能")} onEdit={() => openEntry("skills", index)} summary={<p>{item.keywords.join(" · ")}</p>}>
             <div className="item-heading">
               <strong>{item.category ?? item.name ?? "技能分类"}</strong>
               <VisibilityButton
@@ -810,18 +816,7 @@ const ResumeForm = ({
               <Controls
                 index={index}
                 length={data.skills.length}
-                remove={() =>
-                  onChange({
-                    ...data,
-                    skills: data.skills.filter((_, i) => i !== index),
-                  })
-                }
-                reorder={(offset) =>
-                  onChange({
-                    ...data,
-                    skills: move(data.skills, index, offset),
-                  })
-                }
+                disabled={busy} remove={() => onRemoveEntry("skills", index)} reorder={(offset) => onMoveEntry("skills", index, offset)}
               />
             </div>
             <Field
@@ -856,10 +851,11 @@ const ResumeForm = ({
                 })
               }
             />
-          </div>
+          </EditableEntry>
         ))}
         <button
           className="text-action"
+          disabled={busy}
           onClick={() =>
             onChange({
               ...data,
@@ -875,40 +871,27 @@ const ResumeForm = ({
         <div className="section-heading">
           <div>
             <p className="eyebrow">CONTENT</p>
-            <h2>个人项目</h2>
+            <h2>项目经历</h2>
           </div>
           <VisibilityButton
-            label="个人项目区块"
+            label="项目经历区块"
             onClick={() => toggleSection("projects")}
             visible={visibility.sections.projects}
           />
         </div>
         {(data.projects ?? []).map((item, index) => (
-          <div className="form-item" key={index}>
+          <EditableEntry key={getEntryKey(item)} expanded={editing.has(getEntryKey(item))} footer={entryActions("projects", index, "项目经历")} onEdit={() => openEntry("projects", index)} summary={<><p className="entry-meta">{item.role}</p><p className="entry-date">{dateRange(item.startDate, item.endDate)}</p>{item.link && <a href={item.link} target="_blank" rel="noreferrer">{item.link}</a>}<DescriptionSummary lines={item.description} />{item.highlights?.length ? <p className="entry-keywords">{item.highlights.join(" · ")}</p> : null}</>}>
             <div className="item-heading">
               <strong>{item.name || "未命名项目"}</strong>
               <VisibilityButton
-                label={item.name || "个人项目"}
+                label={item.name || "项目经历"}
                 onClick={() => toggle("projects", index)}
                 visible={isVisible(visibility, "projects", index)}
               />
               <Controls
                 index={index}
                 length={(data.projects ?? []).length}
-                remove={() =>
-                  onChange({
-                    ...data,
-                    projects: (data.projects ?? []).filter(
-                      (_, i) => i !== index,
-                    ),
-                  })
-                }
-                reorder={(offset) =>
-                  onChange({
-                    ...data,
-                    projects: move(data.projects ?? [], index, offset),
-                  })
-                }
+                disabled={busy} remove={() => onRemoveEntry("projects", index)} reorder={(offset) => onMoveEntry("projects", index, offset)}
               />
             </div>
             <div className="field-grid">
@@ -925,18 +908,54 @@ const ResumeForm = ({
                 }
               />
               <Field
-                label="链接"
-                value={item.link ?? ""}
+                label="角色"
+                value={item.role ?? ""}
                 onChange={(value) =>
                   onChange({
                     ...data,
                     projects: (data.projects ?? []).map((entry, i) =>
-                      i === index ? { ...entry, link: value } : entry,
+                      i === index ? { ...entry, role: value } : entry,
+                    ),
+                  })
+                }
+              />
+              <Field
+                label="开始时间"
+                value={item.startDate ?? ""}
+                onChange={(value) =>
+                  onChange({
+                    ...data,
+                    projects: (data.projects ?? []).map((entry, i) =>
+                      i === index ? { ...entry, startDate: value } : entry,
+                    ),
+                  })
+                }
+              />
+              <Field
+                label="结束时间"
+                value={item.endDate ?? ""}
+                onChange={(value) =>
+                  onChange({
+                    ...data,
+                    projects: (data.projects ?? []).map((entry, i) =>
+                      i === index ? { ...entry, endDate: value } : entry,
                     ),
                   })
                 }
               />
             </div>
+            <Field
+              label="链接"
+              value={item.link ?? ""}
+              onChange={(value) =>
+                onChange({
+                  ...data,
+                  projects: (data.projects ?? []).map((entry, i) =>
+                    i === index ? { ...entry, link: value } : entry,
+                  ),
+                })
+              }
+            />
             <Bullets
               isVisible={(bulletIndex) =>
                 isBulletVisible(visibility, "projects", index, bulletIndex)
@@ -954,10 +973,11 @@ const ResumeForm = ({
                 })
               }
             />
-          </div>
+          </EditableEntry>
         ))}
         <button
           className="text-action"
+          disabled={busy}
           onClick={() =>
             onChange({
               ...data,

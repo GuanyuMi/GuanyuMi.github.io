@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { existsSync } from 'node:fs';
-import { readResume, writeResume, type Locale } from '../../scripts/resume-local.ts';
+import { readResume, writeResume, writeResumeItem, type Locale } from '../../scripts/resume-local.ts';
 
 const localeFrom = (url?: string): Locale | null => {
   const match = url?.match(/^\/api\/resumes\/(en|zh)$/);
@@ -99,6 +99,7 @@ const localResumePlugin = (): Plugin => ({
       try {
         if (request.method === 'GET' && locale) return send(response, 200, readResume(locale));
         if (request.method === 'PUT' && locale) return send(response, 200, writeResume(locale, JSON.parse(await readBody(request))));
+        if (request.method === 'PATCH' && locale) return send(response, 200, { content: writeResumeItem(locale, JSON.parse(await readBody(request))) });
         if (request.method === 'POST' && request.url === '/api/export-pdf') {
           const payload = JSON.parse(await readBody(request)) as PdfRequest;
           if (!payload.html || !payload.css || !payload.baseUrl || !payload.title) return send(response, 400, { error: 'Incomplete PDF export request.' });
