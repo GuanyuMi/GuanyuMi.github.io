@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowUpRight, Bot, Boxes, Braces, Container, Cpu, Database, Github, GitBranch, Linkedin, Mail } from 'lucide-react';
+import { ArrowUpRight, Github, Linkedin, Mail } from 'lucide-react';
 import type { ResumeData } from '@portfolio/resume-schema';
 import { publishedResume } from './lib/resumes';
 
@@ -26,13 +26,45 @@ const PROJECT_COPY = [
 
 const getPage = (): Page => window.location.hash === '#/profile' ? 'profile' : 'home';
 
+const PACIFIC_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+// Real page-load time for the header readout, measured once the load event has finished.
+function usePageLoadTime() {
+  const [loadTime, setLoadTime] = useState<number | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+      if (entry?.loadEventEnd) setLoadTime(Math.round(entry.loadEventEnd));
+    };
+    if (document.readyState === 'complete') {
+      const timer = window.setTimeout(read, 0);
+      return () => window.clearTimeout(timer);
+    }
+    const handleLoad = () => window.setTimeout(read, 0);
+    window.addEventListener('load', handleLoad, { once: true });
+    return () => window.removeEventListener('load', handleLoad);
+  }, []);
+  return loadTime;
+}
+
+function usePacificTime() {
+  const [time, setTime] = useState(() => PACIFIC_TIME.format(new Date()));
+  useEffect(() => {
+    const timer = window.setInterval(() => setTime(PACIFIC_TIME.format(new Date())), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return time;
+}
+
 function Header({ name, page = 'home' }: { name?: string; page?: Page }) {
   const brandName = name?.replace(/\s/g, '').toUpperCase() ?? 'GUANYUMI';
+  const loadTime = usePageLoadTime();
+  const localTime = usePacificTime();
   return <header className="site-header">
     {page === 'home'
       ? <a className="system-brand" href="#/"><span className="status-light" />CORE_LINK_ESTABLISHED</a>
       : <a className="profile-brand" href="#/" aria-label="Return to home"><span className="status-light" /><span className="profile-brand-copy"><strong>{brandName}<b>.</b></strong><span>AI_ENGINEER</span></span></a>}
-    <div className="system-metrics" aria-hidden="true"><span>LATENCY: <b>14MS</b></span><span>UPTIME: <b>99.98%</b></span></div>
+    <div className="system-metrics" aria-hidden="true"><span>LOAD: <b>{loadTime === null ? '—' : `${loadTime}MS`}</b></span><span>LOCAL: <b>{localTime} PT</b></span></div>
     <nav aria-label="Primary navigation"><a className={page === 'profile' ? 'is-active' : ''} href="#/profile">PROFILE</a></nav>
     <a className="terminal-button" href={GITHUB_PROFILE} target="_blank" rel="noreferrer">ACCESS_TERMINAL</a>
   </header>;
@@ -77,7 +109,7 @@ function Footer({ resume }: { resume: ResumeData }) {
 }
 
 function StatusBar() {
-  return <div className="footer-status"><p><i />TERMINAL_ID: GM_AI_026</p><p>RAM: 12.4GB/32GB　 TEMP: 42°C　 THREAT_LEVEL: NULL</p></div>;
+  return <div className="footer-status"><p><i className="dot" />TERMINAL_ID: GM_AI_026</p><p><span>SNAPSHOT: <b>{__BUILD_DATE__}</b></span><span>STACK: <b>REACT + VITE</b></span><span>THREAT_LEVEL: <b>NULL</b></span></p></div>;
 }
 
 const formatDate = (value: string) => {
@@ -91,12 +123,12 @@ const formatDate = (value: string) => {
 function ProfilePage({ resume }: { resume: ResumeData }) {
   const allSkills = new Set(resume.skills.flatMap((group) => group.keywords));
   const preferredSkills = ['Python', 'C/C++', 'TypeScript', 'LangGraph', 'vLLM', 'PyTorch', 'Docker', 'Linux'].filter((skill) => allSkills.has(skill));
-  const skillIcons = [Braces, Cpu, Boxes, Bot, Database, GitBranch, Container, Cpu];
+  const roleCount = String(resume.experience.length).padStart(2, '0');
 
   return <main className="profile-page">
     <div className="profile-layout">
       <section className="history-section">
-        <div className="profile-section-heading"><div><p>HISTORY_LOG</p><h1>Professional_Experience</h1></div><span>V2.4_PROFILE</span></div>
+        <div className="profile-section-heading"><div><p>HISTORY_LOG</p><h1>Professional_Experience</h1></div><span>[{roleCount} ROLES]</span></div>
         <div className="experience-timeline">
           {resume.experience.map((item, index) => {
             const organization = item.company ?? item.facility ?? item.institution ?? '';
@@ -127,10 +159,7 @@ function ProfilePage({ resume }: { resume: ResumeData }) {
       <aside className="profile-sidebar">
         <section className="skill-section">
           <div className="sidebar-heading"><h2>SKILL_MATRIX</h2><i /></div>
-          <div className="skill-matrix">{preferredSkills.map((skill, index) => {
-            const Icon = skillIcons[index % skillIcons.length];
-            return <div className="skill-cell" key={skill}><Icon size={17} /><span>{skill.toUpperCase().replace(/ /g, '_')}</span></div>;
-          })}</div>
+          <div className="skill-matrix">{preferredSkills.map((skill) => <div className="skill-cell" key={skill}><i className="dot" /><span>{skill.toUpperCase().replace(/ /g, '_')}</span></div>)}</div>
         </section>
         <section className="education-section">
           <div className="sidebar-heading"><h2>EDUCATION</h2><i /></div>
@@ -170,12 +199,12 @@ export default function App() {
     {page === 'home' ? <main className="terminal-home">
       <section className="profile-panel" id="profile">
         <motion.div className="profile-content" initial={reduceMotion ? false : 'hidden'} animate="visible" variants={{ hidden: {}, visible: { transition: { staggerChildren: .09 } } }}>
-          <motion.p className="subject-chip" variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0 } }}>SUBJECT_ID: 001_GM</motion.p>
+          <motion.p className="subject-chip" variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0 } }}><span className="dot" />SUBJECT_ID: 001_GM</motion.p>
           <motion.h1 variants={{ hidden: { opacity: 0, y: 22 }, visible: { opacity: 1, y: 0 } }}>{firstName}<br />{lastName}<b>.</b></motion.h1>
           <motion.p className="hero-copy" variants={{ hidden: { opacity: 0, y: 18 }, visible: { opacity: 1, y: 0 } }}>I build agentic systems and machine-learning workflows that turn ambitious research into useful, working software.</motion.p>
           <motion.div className="skill-chips" variants={{ hidden: { opacity: 0 }, visible: { opacity: 1 } }}>{skills.map((skill) => <span key={skill}>{skill.toUpperCase()}</span>)}</motion.div>
         </motion.div>
-        <div className="profile-meta"><p>LOC: CUPERTINO<br />ENV: PRODUCTION_READY</p><SocialLinks resume={resume} /></div>
+        <div className="profile-meta"><p>LOC: {resume.basics.location.city.toUpperCase()}<br />ENV: PRODUCTION_READY</p><SocialLinks resume={resume} /></div>
       </section>
 
       <section className="work-panel" id="projects">

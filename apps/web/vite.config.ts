@@ -48,6 +48,7 @@ export default defineConfig(async ({ mode }) => {
   return {
     define: {
       __RESUME_SNAPSHOT__: JSON.stringify(resume),
+      __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
     },
     plugins: [
       react(),
