@@ -1,7 +1,5 @@
-import { parseResumeData, type ResumeData } from '@portfolio/resume-schema';
+import type { ResumeData } from '@portfolio/resume-schema';
 
-const result = parseResumeData(__RESUME_SNAPSHOT__);
-
-if (!result.success) throw new Error('The embedded resume snapshot is invalid');
-
-export const publishedResume: ResumeData = result.data;
+// The snapshot is fetched and validated against the schema at build time
+// (vite.config.ts), so the browser bundle ships the data without the validator.
+export const publishedResume: ResumeData = __RESUME_SNAPSHOT__;

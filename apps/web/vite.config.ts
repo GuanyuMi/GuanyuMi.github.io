@@ -1,5 +1,5 @@
 import { parseResumeData } from '@portfolio/resume-schema'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -34,6 +34,22 @@ const loadPublishedResume = async (url: string, key: string) => {
   return result.data
 }
 
+// Fonts are found only after the CSS loads; preload the Latin Geist file so the
+// first paint already uses it instead of swapping in from Arial.
+const preloadLatinFont = (): Plugin => ({
+  name: 'preload-latin-font',
+  apply: 'build',
+  transformIndexHtml(_html, context) {
+    const font = Object.keys(context.bundle ?? {}).find((file) => /geist-latin-wght-normal-.*\.woff2$/.test(file))
+    if (!font) return
+    return [{
+      tag: 'link',
+      attrs: { rel: 'preload', href: `/${font}`, as: 'font', type: 'font/woff2', crossorigin: '' },
+      injectTo: 'head',
+    }]
+  },
+})
+
 export default defineConfig(async ({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const url = env.VITE_SUPABASE_URL
@@ -53,6 +69,7 @@ export default defineConfig(async ({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      preloadLatinFont(),
     ],
   }
 })
